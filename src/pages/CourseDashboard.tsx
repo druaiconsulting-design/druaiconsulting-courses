@@ -23,7 +23,7 @@ const TIER_COLORS: Record<string, string> = {
 };
 
 interface Module    { id: string; module_number: number; title: string; description: string | null; }
-interface Lesson    { id: string; module_id: string; lesson_number: number; title: string; description: string | null; bunny_video_id: string | null; duration_minutes: number | null; resources: {title:string;url:string}[] | null; agent_insight: string | null; agent_name: string | null; is_active: boolean; }
+interface Lesson    { id: string; module_id: string; lesson_number: number; title: string; description: string | null; bunny_video_id: string | null; duration_minutes: number | null; resources: {title:string;url?:string;kind?:string;path?:string}[] | null; agent_insight: string | null; agent_name: string | null; is_active: boolean; }
 interface Progress  { lesson_id: string; completed: boolean; }
 interface Enrollment { tier: string; }
 
@@ -113,6 +113,27 @@ export default function CourseDashboard({ adminPreview = false }: { adminPreview
       .finally(() => setVideoTokenLoading(false));
 
   }, [activeLesson?.id, session?.access_token]);
+
+  // Slide deck PDFs sit in a private folder. A short-lived link is asked for at click time (api/course-deck-link).
+  const [deckLoading, setDeckLoading] = useState(false);
+  const [deckError, setDeckError] = useState<string | null>(null);
+  const openDeck = async (lessonId: string) => {
+    if (!session?.access_token) return;
+    setDeckLoading(true);
+    setDeckError(null);
+    const w = window.open("", "_blank");
+    try {
+      const r = await fetch(`/api/course-deck-link?lessonId=${encodeURIComponent(lessonId)}`, { headers: { Authorization: `Bearer ${session.access_token}` } });
+      const b = await r.json();
+      if (!r.ok || !b.url) throw new Error("The slides could not be opened right now.");
+      if (w) w.location.href = b.url; else window.location.href = b.url;
+    } catch (e) {
+      if (w) w.close();
+      setDeckError((e as Error).message);
+    } finally {
+      setDeckLoading(false);
+    }
+  };
 
   const completedIds    = useMemo(() => new Set(progress.filter(p => p.completed).map(p => p.lesson_id)), [progress]);
   const totalLessons    = lessons.length;
@@ -327,7 +348,14 @@ export default function CourseDashboard({ adminPreview = false }: { adminPreview
                 <div style={{ marginBottom: "1.5rem" }}>
                   <p style={{ fontFamily: "'Montserrat', sans-serif", color: "#0A2342", fontSize: "0.6rem", fontWeight: 700, letterSpacing: "0.1em", textTransform: "uppercase" as const, marginBottom: "0.5rem" }}>Resources</p>
                   <div style={{ display: "flex", flexDirection: "column" as const, gap: "0.4rem" }}>
-                    {activeLesson.resources.map((r, i) => (
+                    {activeLesson.resources.map((r, i) => r.kind === "deck" ? (
+                      <button key={i} type="button" onClick={() => openDeck(activeLesson.id)}
+                        style={{ display: "flex", alignItems: "center", gap: "0.5rem", padding: "0.6rem 0.875rem", background: "rgba(212,175,55,0.06)", border: "1px solid rgba(212,175,55,0.25)", borderRadius: 6, textAlign: "left" as const, cursor: "pointer", width: "100%" }}>
+                        <span style={{ fontSize: "0.8rem" }}>📄</span>
+                        <span style={{ fontFamily: "'Montserrat', sans-serif", color: "#0A2342", fontSize: "0.72rem", fontWeight: 600 }}>{r.title}</span>
+                        <span style={{ marginLeft: "auto", fontFamily: "'Montserrat', sans-serif", color: "#B8941F", fontSize: "0.6rem", fontWeight: 700 }}>{deckLoading ? "Opening…" : "Download ↓"}</span>
+                      </button>
+                    ) : (
                       <a key={i} href={r.url} target="_blank" rel="noopener noreferrer"
                         style={{ display: "flex", alignItems: "center", gap: "0.5rem", padding: "0.6rem 0.875rem", background: "rgba(212,175,55,0.06)", border: "1px solid rgba(212,175,55,0.25)", borderRadius: 6, textDecoration: "none" }}>
                         <span style={{ fontSize: "0.8rem" }}>📄</span>
@@ -335,6 +363,7 @@ export default function CourseDashboard({ adminPreview = false }: { adminPreview
                         <span style={{ marginLeft: "auto", fontFamily: "'Montserrat', sans-serif", color: "#B8941F", fontSize: "0.6rem", fontWeight: 700 }}>Download ↓</span>
                       </a>
                     ))}
+                    {deckError && <p style={{ fontFamily: "'Montserrat', sans-serif", color: "#C2185B", fontSize: "0.65rem", margin: "0.25rem 0 0" }}>{deckError}</p>}
                   </div>
                 </div>
               )}
