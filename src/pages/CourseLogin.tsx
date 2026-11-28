@@ -113,7 +113,7 @@ export default function CourseLogin({ adminMode = false }: { adminMode?: boolean
       </div>
 
       <footer style={{ marginTop: "2.5rem", color: "rgba(10,35,66,0.3)", fontFamily: "'Montserrat', sans-serif", fontSize: "0.58rem", letterSpacing: "0.04em", textAlign: "center" }}>
-        &copy; 2026 DRU AI Consulting · From Confusion to Confidence with AI™ · All Rights Reserved
+        &copy; 2026 DRU AI Consulting · From Confusion to Confidence with AI · All Rights Reserved
       </footer>
     </div>
   );
